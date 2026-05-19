@@ -217,6 +217,7 @@
             <div style="display:flex;gap:8px;align-items:center;justify-content:flex-end;">
               ${statusDropdown(r)}
               <button class="btn-view-row" onclick="event.stopPropagation();openModal('${esc(r._id)}')">View</button>
+              <button class="btn-view-row" onclick="event.stopPropagation();downloadRecordPDF('${esc(r._id)}')">PDF</button>
             </div>
           </td>
         </tr>`;
@@ -370,6 +371,13 @@
     a.click();
   }
 
+  function downloadRecordPDF(id) {
+    const link = document.createElement('a');
+    link.href = `${API_BASE}/${id}/pdf`;
+    link.download = `PACE_Report_${id.slice(0, 8)}.pdf`;
+    link.click();
+  }
+
   function saveWebhook() {
     const statusEl = document.getElementById('webhook-status');
     if (statusEl) {
@@ -381,16 +389,31 @@
 
   function addSaveButtonIfMissing() {
     const footer = document.querySelector('.modal-footer');
-    if (!footer || document.getElementById('btn-save-record')) return;
+    if (!footer) return;
+    
+    if (!document.getElementById('btn-save-record')) {
+      const btn = document.createElement('button');
+      btn.id = 'btn-save-record';
+      btn.className = 'btn-submit';
+      btn.textContent = 'Save updates';
+      btn.style.padding = '9px 16px';
+      btn.onclick = saveRecordEdits;
+      footer.prepend(btn);
+    }
 
-    const btn = document.createElement('button');
-    btn.id = 'btn-save-record';
-    btn.className = 'btn-submit';
-    btn.textContent = 'Save updates';
-    btn.style.padding = '9px 16px';
-    btn.onclick = saveRecordEdits;
-
-    footer.prepend(btn);
+    if (!document.getElementById('btn-download-pdf')) {
+      const downloadBtn = document.createElement('button');
+      downloadBtn.id = 'btn-download-pdf';
+      downloadBtn.className = 'btn-submit';
+      downloadBtn.textContent = 'Download PDF';
+      downloadBtn.style.padding = '9px 16px';
+      downloadBtn.style.backgroundColor = 'var(--success)';
+      downloadBtn.onclick = (e) => {
+        e.preventDefault();
+        if (activeModalId) downloadRecordPDF(activeModalId);
+      };
+      footer.prepend(downloadBtn);
+    }
   }
 
   window.switchPage = switchPage;
@@ -400,6 +423,7 @@
   window.openModal = openModal;
   window.closeModal = closeModal;
   window.deleteRecord = deleteRecord;
+  window.downloadRecordPDF = downloadRecordPDF;
   window.exportAllCSV = exportAllCSV;
   window.saveWebhook = saveWebhook;
   window.updateRecordStatus = updateRecordStatus;

@@ -4,6 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import crypto from 'node:crypto';
 import { Pool } from 'pg';
+import PDFDocument from 'pdfkit';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -326,6 +327,131 @@ function createStore() {
 
 const store = createStore();
 
+function generatePDF(record) {
+  const doc = new PDFDocument({ margin: 50 });
+  const clientRecord = toClientRecord(record);
+  const isInjury = clientRecord.formType === 'InjuryReport';
+
+  // Define sections based on form type
+  const INJURY_SECTIONS = [
+    { label: 'Employee information', fields: ['Employee Name', 'Department', 'Position', 'Hire Date'] },
+    { label: 'Incident timing', fields: ['Injury Date', 'Time', 'AM/PM', 'Date Reported'] },
+    {
+      label: 'Incident details',
+      fields: ['Location of Accident', 'Describe Injury and Treatment', 'Accident Description'],
+    },
+    { label: 'Contributing factors', fields: ['Contributing Cause 1', 'Contributing Cause 2', 'Witnesses'] },
+    { label: 'Signatures', fields: ['Employee Title', 'Employee Signature Date', 'Supervisor Title', 'Supervisor Signature Date'] },
+  ];
+
+  const DECLINE_SECTIONS = [
+    { label: 'Employee information', fields: ['Employee Name', 'Employee Title', 'Injury Date'] },
+    { label: 'HR representative', fields: ['HR Rep Name', 'HR Rep Title', 'Services Offered Date', 'HR Signature Date'] },
+    { label: 'Injury description', fields: ['Injury Description'] },
+    { label: 'Acknowledgment', fields: ['Acknowledged'] },
+  ];
+
+  const sections = isInjury ? INJURY_SECTIONS : DECLINE_SECTIONS;
+
+  // Color scheme
+  const colors = {
+    accent: '#2E5FA3',
+    accentLight: '#EBF0FA',
+    ink: '#1A1714',
+    muted: '#6B6560',
+    border: '#D8D2C8',
+    success: '#1A5C35',
+    white: '#FFFFFF',
+  };
+
+  // Helper function to draw a table row
+  function drawTableRow(y, key, value, isHeader = false) {
+    const colWidth = 220;
+    const startX = 50;
+    const lineHeight = 20;
+
+    if (isHeader) {
+      // Header row with accent color
+      doc.rect(startX, y, colWidth, lineHeight).fill(colors.accent);
+      doc.rect(startX + colWidth, y, colWidth, lineHeight).fill(colors.accent);
+
+      doc.fillColor(colors.white).fontSize(10).font('Helvetica-Bold');
+      doc.text('Field', startX + 5, y + 4, { width: colWidth - 10, height: lineHeight });
+      doc.text('Value', startX + colWidth + 5, y + 4, { width: colWidth - 10, height: lineHeight });
+      doc.fillColor(colors.ink);
+    } else {
+      // Data row with alternating background
+      const bgColor = (Math.floor((y - 50) / lineHeight) % 2 === 0) ? colors.accentLight : colors.white;
+      doc.rect(startX, y, colWidth, lineHeight).fill(bgColor);
+      doc.rect(startX + colWidth, y, colWidth, lineHeight).fill(bgColor);
+
+      // Border lines
+      doc.strokeColor(colors.border).lineWidth(0.5);
+      doc.moveTo(startX, y).lineTo(startX + colWidth * 2, y).stroke();
+      doc.moveTo(startX, y + lineHeight).lineTo(startX + colWidth * 2, y + lineHeight).stroke();
+      doc.moveTo(startX + colWidth, y).lineTo(startX + colWidth, y + lineHeight).stroke();
+
+      // Text
+      doc.fillColor(colors.ink).fontSize(9).font('Helvetica');
+      doc.text(key, startX + 5, y + 4, { width: colWidth - 10, height: lineHeight });
+
+      const displayValue = value ? String(value).substring(0, 80) : 'Not provided';
+      const valueColor = value ? colors.ink : colors.muted;
+      doc.fillColor(valueColor).fontSize(9).font('Helvetica');
+      doc.text(displayValue, startX + colWidth + 5, y + 4, { width: colWidth - 10, height: lineHeight });
+    }
+
+    return y + lineHeight;
+  }
+
+  // Title
+  doc.fillColor(colors.accent).fontSize(24).font('Helvetica-Bold').text('PACE', { align: 'center' });
+  doc.fillColor(colors.ink).fontSize(16).font('Helvetica-Bold').text('Incident Report', { align: 'center' });
+  doc.moveDown(0.3);
+  doc.fontSize(10).font('Helvetica').fillColor(colors.muted).text(`Form Type: ${clientRecord.formType}`, { align: 'center' });
+  doc.moveDown(1);
+
+  // Report Info Section
+  doc.fontSize(12).font('Helvetica-Bold').fillColor(colors.success).text('Report Information', { underline: true });
+  doc.moveDown(0.3);
+
+  let currentY = doc.y;
+  currentY = drawTableRow(currentY, 'Employee', clientRecord['Employee Name'] || 'N/A');
+  currentY = drawTableRow(currentY, 'Status', clientRecord.status);
+  currentY = drawTableRow(currentY, 'Created', new Date(clientRecord.createdAt).toLocaleString());
+  currentY = drawTableRow(currentY, 'Last Updated', new Date(clientRecord.updatedAt).toLocaleString());
+  if (clientRecord.hrNotes) {
+    currentY = drawTableRow(currentY, 'HR Notes', clientRecord.hrNotes);
+  }
+
+  doc.y = currentY + 5;
+  doc.moveDown(0.5);
+
+  // Form Data organized by sections
+  sections.forEach((section) => {
+    doc.fontSize(12).font('Helvetica-Bold').fillColor(colors.success).text(section.label, { underline: true });
+    doc.moveDown(0.3);
+
+    let sectionY = doc.y;
+    let isFirstRow = true;
+
+    section.fields.forEach((fieldName) => {
+      const value = clientRecord[fieldName] || '';
+      if (isFirstRow) {
+        sectionY = drawTableRow(sectionY, 'Field', 'Value', true);
+        isFirstRow = false;
+      }
+      sectionY = drawTableRow(sectionY, fieldName, value);
+    });
+
+    doc.y = sectionY + 5;
+    doc.moveDown(0.5);
+  });
+
+  doc.end();
+  return doc;
+}
+
 async function handleApi(req, res, pathname, searchParams) {
   if (pathname === '/api/health' && req.method === 'GET') {
     return json(res, 200, {
@@ -354,6 +480,27 @@ async function handleApi(req, res, pathname, searchParams) {
   }
 
   if (pathname.startsWith('/api/forms/') && req.method === 'GET') {
+    // Handle PDF download
+    if (pathname.includes('/pdf')) {
+      const id = pathname.split('/').slice(3, -1).join('/') || pathname.split('/').pop().replace('/pdf', '');
+      const idMatch = pathname.match(/\/api\/forms\/([^/]+)\/pdf/);
+      if (!idMatch) return json(res, 400, { error: 'Invalid path' });
+      const recordId = idMatch[1];
+      
+      const found = await store.getById(recordId);
+      if (!found) return json(res, 404, { error: 'Record not found' });
+      
+      const fileName = `PACE_Report_${found.id.slice(0, 8)}_${new Date().toISOString().slice(0, 10)}.pdf`;
+      res.writeHead(200, {
+        'Content-Type': 'application/pdf',
+        'Content-Disposition': `attachment; filename="${fileName}"`,
+      });
+      
+      const pdfDoc = generatePDF(found);
+      pdfDoc.pipe(res);
+      return;
+    }
+
     const id = pathname.split('/').pop();
     const found = await store.getById(id);
     if (!found) return json(res, 404, { error: 'Record not found' });

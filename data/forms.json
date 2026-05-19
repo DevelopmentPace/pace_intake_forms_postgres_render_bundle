@@ -1,1 +1,58 @@
-[]
+[
+  {
+    "id": "b2869903-0558-420b-a465-7be21de30b03",
+    "formType": "InjuryReport",
+    "status": "Completed",
+    "hrNotes": "",
+    "createdAt": "2026-05-15T22:26:10.659Z",
+    "updatedAt": "2026-05-15T22:27:56.070Z",
+    "formData": {
+      "Employee Name": "Abc",
+      "Department": "XYZ",
+      "Position": "dffg",
+      "Hire Date": "2026-05-15",
+      "Injury Date": "2026-05-14",
+      "Time": "17:25",
+      "AM/PM": "AM",
+      "Date Reported": "2026-05-15",
+      "Location of Accident": "Room 4B, Hallway main entrance",
+      "Describe Injury and Treatment": "Major Injury",
+      "Accident Description": "Major Injury Details",
+      "Contributing Cause 1": "",
+      "Contributing Cause 2": "",
+      "Witnesses": "",
+      "Employee Title": "HR",
+      "Employee Signature Date": "2026-05-15",
+      "Supervisor Title": "",
+      "Supervisor Signature Date": ""
+    }
+  },
+  {
+    "id": "a4b52fe2-c926-44f7-ace2-8bbf35d78677",
+    "formType": "InjuryReport",
+    "status": "New",
+    "hrNotes": "",
+    "createdAt": "2026-05-19T20:27:33.061Z",
+    "updatedAt": "2026-05-19T20:27:33.061Z",
+    "formData": {
+      "Employee Name": "XYZ",
+      "Department": "RBC",
+      "Position": "Manager",
+      "Hire Date": "2026-05-20",
+      "Injury Date": "2026-05-20",
+      "Time": "14:24",
+      "AM/PM": "PM",
+      "Date Reported": "2026-05-19",
+      "Location of Accident": "Room 50, California",
+      "Describe Injury and Treatment": "Treatment Received",
+      "Accident Description": "Accident Details",
+      "Contributing Cause 1": "",
+      "Contributing Cause 2": "",
+      "Witnesses": "",
+      "Employee Title": "",
+      "Employee Signature Date": "2026-05-19",
+      "Supervisor Title": "",
+      "Supervisor Signature Date": ""
+    }
+  }
+]
